@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fixture Insights</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; }
+    h1 { text-align: center; }
+    .card { background: #fff; padding: 15px; margin: 10px 0; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+    label { display: block; margin-top: 10px; }
+    input, select { width: 100%; padding: 8px; margin-top: 5px; border-radius: 6px; border: 1px solid #ccc; }
+    button { padding: 10px 15px; margin-top: 15px; border: none; border-radius: 6px; background: #007bff; color: white; cursor: pointer; }
+    button:hover { background: #0056b3; }
+    .team { margin: 10px 0; padding: 10px; border-left: 4px solid #007bff; background: #fafafa; border-radius: 6px; }
+    .odds { font-weight: bold; color: green; }
+    .W { background: #d4edda; border-left: 6px solid green; }
+    .D { background: #fff3cd; border-left: 6px solid orange; }
+    .L { background: #f8d7da; border-left: 6px solid red; }
+    .U15 { background: #e0e0e0; border-left: 6px solid black; color: black; }
+    .O15 { background: #e6f0ff; border-left: 6px solid blue; color: blue; }
+  </style>
+</head>
+<body>
+  <h1>My Fixture Insights</h1>
+  
+  <div class="card">
+    <label>Team Name</label>
+    <input type="text" id="team" placeholder="Enter team name">
+
+    <label>Last Fixture Outcome</label>
+    <input type="text" id="lastFixture" placeholder="e.g. Win 2-1">
+
+    <label>Next Fixture 1 (Prediction + Odds)</label>
+    <input type="text" id="next1" placeholder="e.g. Win vs Arsenal (1.80)">
+    <input type="date" id="date1">
+
+    <label>Next Fixture 2 (Prediction + Odds)</label>
+    <input type="text" id="next2" placeholder="e.g. Draw vs Chelsea (3.20)">
+    <input type="date" id="date2">
+
+    <label>Match Result Toggle</label>
+    <select id="resultToggle">
+      <option value="">-- Select --</option>
+      <option value="W">Win (W)</option>
+      <option value="D">Draw (D)</option>
+      <option value="L">Lose (L)</option>
+    </select>
+
+    <label>Goals Toggle</label>
+    <select id="goalsToggle">
+      <option value="">-- Select --</option>
+      <option value="U15">Under 1.5</option>
+      <option value="O15">Over 1.5</option>
+    </select>
+
+    <button onclick="saveTeam()">Save Team</button>
+  </div>
+
+  <h2>Saved Teams</h2>
+  <div id="teamList"></div>
+
+  <h2>Accumulator Slip</h2>
+  <div id="accumulator"></div>
+
+  <script>
+    let teams = JSON.parse(localStorage.getItem("teams")) || [];
+
+    function extractOdds(text) {
+      let match = text.match(/\(([\d.]+)\)/);
+      return match ? parseFloat(match[1]) : 1;
+    }
+
+    function saveTeam() {
+      const team = document.getElementById("team").value;
+      const lastFixture = document.getElementById("lastFixture").value;
+      const next1 = document.getElementById("next1").value;
+      const date1 = document.getElementById("date1").value;
+      const next2 = document.getElementById("next2").value;
+      const date2 = document.getElementById("date2").value;
+      const resultToggle = document.getElementById("resultToggle").value;
+      const goalsToggle = document.getElementById("goalsToggle").value;
+
+      if(team.trim() === "") return alert("Team name is required!");
+
+      let odds1 = extractOdds(next1);
+      let odds2 = extractOdds(next2);
+      let totalOdds = (odds1 * odds2).toFixed(2);
+
+      teams.push({ team, lastFixture, next1, date1, next2, date2, odds1, odds2, totalOdds, resultToggle, goalsToggle });
+
+      localStorage.setItem("teams", JSON.stringify(teams));
+      displayTeams();
+    }
+
+    function displayTeams() {
+      const list = document.getElementById("teamList");
+      list.innerHTML = "";
+      teams.forEach((t, index) => {
+        list.innerHTML += `
+          <div class="team ${t.resultToggle} ${t.goalsToggle}">
+            <strong>${t.team}</strong><br>
+            Last: ${t.lastFixture}<br>
+            Next 1: ${t.next1} (${t.date1})<br>
+            Next 2: ${t.next2} (${t.date2})<br>
+            <span class="odds">Odds: ${t.odds1} × ${t.odds2} = ${t.totalOdds}</span><br>
+            <button onclick="editTeam(${index})">Edit</button>
+            <button onclick="deleteTeam(${index})">Delete</button>
+          </div>
+        `;
+      });
+
+      updateAccumulator();
+    }
+
+    function editTeam(index) {
+      const t = teams[index];
+      document.getElementById("team").value = t.team;
+      document.getElementById("lastFixture").value = t.lastFixture;
+      document.getElementById("next1").value = t.next1;
+      document.getElementById("date1").value = t.date1;
+      document.getElementById("next2").value = t.next2;
+      document.getElementById("date2").value = t.date2;
+      document.getElementById("resultToggle").value = t.resultToggle;
+      document.getElementById("goalsToggle").value = t.goalsToggle;
+
+      teams.splice(index, 1);
+      localStorage.setItem("teams", JSON.stringify(teams));
+      displayTeams();
+    }
+
+    function deleteTeam(index) {
+      teams.splice(index, 1);
+      localStorage.setItem("teams", JSON.stringify(teams));
+      displayTeams();
+    }
+
+    function updateAccumulator() {
+      const accDiv = document.getElementById("accumulator");
+      accDiv.innerHTML = "";
+      let sorted = [...teams].sort((a, b) => new Date(a.date1 || a.date2) - new Date(b.date1 || b.date2));
+      let accOdds = 1;
+
+      sorted.forEach(t => {
+        accDiv.innerHTML += `<div>${t.team}: ${t.next1} / ${t.next2} → Odds ${t.totalOdds}</div>`;
+        accOdds *= t.totalOdds;
+      });
+
+      accDiv.innerHTML += `<hr><strong>Total Accumulator Odds: ${accOdds.toFixed(2)}</strong>`;
+    }
+
+    displayTeams();
+  </script>
+</body>
+</html>
